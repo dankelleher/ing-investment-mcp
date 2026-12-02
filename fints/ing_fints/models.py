@@ -4,6 +4,8 @@ from decimal import Decimal, InvalidOperation
 import hashlib
 import re
 
+from schwifty import IBAN
+
 
 class InvalidRecord(ValueError):
     pass
@@ -40,6 +42,9 @@ def account_kind(metadata):
     label = str(metadata.get('product_name') or '').casefold()
     if 'depot' in label:
         return 'depot'
+    # ING's "Smart-Konto" is the cash settlement account of a Smart-Depot (robo-advisor).
+    if 'smart' in label or 'verrechnung' in label:
+        return 'settlement'
     if 'extra' in label or 'spar' in label:
         return 'savings'
     if 'giro' in label:
@@ -65,12 +70,37 @@ def account_record(raw, metadata):
                    '****' + number[-4:])
 
 
+IBAN_CANDIDATE = re.compile(r'(?=([A-Z]{2}\d{2}(?:\s?[A-Z0-9]){11,30}))')
+
+
+def iban_spans(text):
+    """Return (start, end) spans of valid IBANs in text, allowing single spaces between characters.
+
+    Candidates are checked at every position, so IBANs glued to surrounding text are found,
+    and each must pass schwifty's per-country length, format and checksum validation, so
+    ISINs and references that merely look like IBANs are left alone.
+    """
+    spans = []
+    for match in IBAN_CANDIDATE.finditer(text):
+        if spans and match.start() < spans[-1][1]:
+            continue
+        candidate = match.group(1)
+        positions = [i for i, c in enumerate(candidate) if not c.isspace()]
+        compact = ''.join(candidate[i] for i in positions)
+        length = next((n for n in range(len(compact), 14, -1)
+                       if IBAN(compact[:n], allow_invalid=True).is_valid), None)
+        if length:
+            spans.append((match.start(), match.start() + positions[length - 1] + 1))
+    return spans
+
+
 def scrub_text(value):
-    """Bound bank-provided text, mask IBAN-like strings and drop control characters."""
+    """Bound bank-provided text, mask valid IBANs and drop control characters."""
     if value is None:
         return None
     text = str(value)[:500]
-    text = re.sub(r'\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){11,30}\b', '[masked IBAN]', text)
+    for start, end in reversed(iban_spans(text)):
+        text = text[:start] + '[masked IBAN]' + text[end:]
     return ''.join(c for c in text if c.isprintable())
 
 

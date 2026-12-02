@@ -5,7 +5,7 @@ from unittest import TestCase, main
 from unittest.mock import patch
 import json
 import sys
-from ing_fints.models import decimal, holding_record, InvalidRecord
+from ing_fints.models import decimal, holding_record, InvalidRecord, account_kind, scrub_text
 from ing_fints.adapter import INGAdapter, ALLOWED, HumanActionRequired
 from ing_fints.probe import probe
 from ing_fints.mt535 import DecimalMT535Parser
@@ -76,6 +76,20 @@ class SpikeTests(TestCase):
         for value in ('NaN', 'Infinity', 'bad', 0.1):
             with self.assertRaises(InvalidRecord):
                 decimal(value)
+
+    def test_smart_konto_is_settlement_account(self):
+        self.assertEqual(account_kind({'product_name': 'Smart-Konto', 'type': None}), 'settlement')
+        self.assertEqual(account_kind({'product_name': 'Direkt-Depot'}), 'depot')
+        self.assertEqual(account_kind({'product_name': None, 'type': 35}), 'depot')
+        self.assertEqual(account_kind({'product_name': 'Something new'}), 'unknown')
+
+    def test_only_valid_ibans_are_masked(self):
+        self.assertEqual(scrub_text('Miete DE89 3704 0044 0532 0130 00 REF 123'), 'Miete [masked IBAN] REF 123')
+        self.assertEqual(scrub_text('IBANDE89370400440532013000X'), 'IBAN[masked IBAN]X')
+        for text in ('Zins/DividendeISIN IE00BKM4GZ66 IS C.MSCI EMIMI U.ETF DLA',
+                     'Verkauf ISINLU2089238385AMUN.I.S..A.P.JAP.UEDRYNA',
+                     'Wrong checksum DE89370400440532013001'):
+            self.assertEqual(scrub_text(text), text)
 
     def test_percentage_is_not_currency(self):
         self.assertIsNone(holding_record('a', NS(ISIN=None, value_symbol='%')).currency)

@@ -6,7 +6,7 @@ Talks to ING's FinTS server (`https://fints.ing.de/fints/`, BLZ `50010517`) dire
 
 The live probe **passed on 2 December 2026**: 12 accounts (9 cash, 3 depots), every cash balance, 836 booked transactions over 90 days, and 38 holdings across the Direkt-Depot and both Smart-Depots, each with ISIN, quantity, price, market value and currency. Values have not yet been reconciled against ING's website. The DK hands new product IDs to banks weekly and each bank activates them on its own schedule, so another bank could still answer `9078` (product not registered) for days or weeks. Implemented and covered by offline tests: OS-keychain credential setup, a restricted read-only ING adapter, account discovery (including depots, which have no IBAN), holdings, balance and transaction reads, exact-decimal MT535 parsing, a redacted feasibility probe, and a stdio MCP server.
 
-ING's FinTS help page lists only Girokonto, Extra-Konto and Direkt-Depot, but in practice both Smart-Depots also return full holdings. Known gaps: two cash accounts have product names the classifier does not recognise (kind `unknown`), and MT535 valuation dates are missing for most positions.
+ING's FinTS help page lists only Girokonto, Extra-Konto and Direkt-Depot, but in practice both Smart-Depots also return full holdings. Each Smart-Depot has a cash settlement account that ING names "Smart-Konto"; these are reported as kind `settlement` and included in cash balances. Known gap: MT535 valuation dates are missing for most positions.
 
 ## Setup
 
