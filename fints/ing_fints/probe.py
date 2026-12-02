@@ -58,7 +58,7 @@ def probe(adapter, *, today=None, live=False):
         'completed_at': datetime.now(timezone.utc).isoformat(),
         'milestone_0_passed': passed, 'accounts': rows,
         'transaction_window': {'from': start.isoformat(), 'to': today.isoformat()},
-        'warnings': ['Live compatibility is unverified until the live probe passes.',
+        'warnings': ['A passing probe establishes field coverage only; reconcile values against ING yourself.',
                      'No financial values, account names, transaction text or credentials are included.',
                      'No retries are performed. Authentication challenges require human action.',
                      'Cost basis is not inferred from acquisition price.',
