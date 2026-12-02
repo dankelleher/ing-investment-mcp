@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from datetime import date
 from typing import Protocol
 import logging
+import re
 
 ENDPOINT = 'https://fints.ing.de/fints/'
 BANK_CODE = '50010517'
@@ -23,6 +24,11 @@ class BankAdapter(Protocol):
     def transactions(self, account, start: date, end: date): ...
 
 
+def valid_product_id(product_id):
+    """A DK FinTS registration number: alphanumeric, at most 25 characters (HKVVB limit)."""
+    return re.fullmatch(r'[A-Za-z0-9]{1,25}', product_id) is not None
+
+
 def valid_user_id(user_id):
     """ING's FinTS user ID is the self-chosen online-banking username: ASCII, no whitespace."""
     return 0 < len(user_id) <= 50 and user_id.isascii() and user_id.isprintable() and not any(
@@ -33,8 +39,9 @@ class INGAdapter:
     def __init__(self, user_id, pin, product_id):
         if not valid_user_id(user_id):
             raise ValueError('ING user ID must be your online-banking username')
-        if not product_id.strip():
-            raise ValueError('A registered FinTS product ID is required')
+        if not valid_product_id(product_id):
+            raise ValueError('A registered FinTS product ID of at most 25 characters is required')
+        self.return_codes = []
         from fints.client import FinTS3PinTanClient, NeedRetryResponse
         from fints.models import SEPAAccount
         import fints.client
@@ -65,6 +72,16 @@ class INGAdapter:
             return result
 
         session.post = restricted_post
+        original_process = self._client._process_response
+
+        def recording_process(dialog, segment, response):
+            # Keep only the four-digit return code; bank text is never retained.
+            code = str(getattr(response, 'code', ''))
+            if re.fullmatch(r'\d{4}', code) and code not in self.return_codes:
+                self.return_codes.append(code)
+            return original_process(dialog, segment, response)
+
+        self._client._process_response = recording_process
 
     @contextmanager
     def connect(self):

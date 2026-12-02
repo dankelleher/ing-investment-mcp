@@ -1,4 +1,4 @@
-"""ING login stored as one OS-keychain entry; never in files, arguments or MCP responses."""
+"""ING login and FinTS product ID stored as one OS-keychain entry; never in files, arguments or MCP responses."""
 import json
 
 SERVICE = 'ing-fints-mcp'
@@ -19,18 +19,23 @@ def secure_keyring():
     return keyring
 
 
-def save_credentials(user_id, pin):
-    """Store the online-banking username and password in the OS keychain."""
-    secure_keyring().set_password(SERVICE, ENTRY, json.dumps({'user_id': user_id, 'pin': pin}))
+def save_credentials(user_id, pin, product_id):
+    """Store the online-banking login and the FinTS product ID in the OS keychain.
+
+    The DK registration terms forbid publishing the product ID, so it is kept out of
+    the repository, command arguments and MCP client configuration.
+    """
+    secure_keyring().set_password(SERVICE, ENTRY, json.dumps(
+        {'user_id': user_id, 'pin': pin, 'product_id': product_id}))
 
 
 def load_credentials():
-    """Return (user_id, pin) from the OS keychain, or raise MissingCredentials."""
+    """Return (user_id, pin, product_id) from the OS keychain, or raise MissingCredentials."""
     stored = secure_keyring().get_password(SERVICE, ENTRY)
     if not stored:
         raise MissingCredentials('Run `uv run ing-fints setup` in a trusted local terminal first')
     data = json.loads(stored)
-    return data['user_id'], data['pin']
+    return data['user_id'], data['pin'], data['product_id']
 
 
 def forget_credentials():

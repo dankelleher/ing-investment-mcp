@@ -12,6 +12,7 @@ import time
 
 from .adapter import HumanActionRequired
 from .credentials import MissingCredentials
+from .diagnostics import explain
 from .models import account_record, holding_record, decimal, scrub_text
 from .probe import supported
 
@@ -115,6 +116,9 @@ class FinTSService:
                 # Never surface bank/library exception text; it can contain protocol data.
                 self.blocked = ('The last ING session failed; bank contact is paused until the MCP server '
                                 'restarts. Check the login locally first: ING locks it after three failed attempts.')
+                codes = explain(getattr(self.adapter, 'return_codes', []))
+                if codes:
+                    self.blocked += ' ' + codes
             raise ServiceError(self.blocked)
 
     def _load(self):

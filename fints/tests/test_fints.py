@@ -109,7 +109,7 @@ class SpikeTests(TestCase):
     def test_cli_requires_explicit_live_approval(self):
         with patch('sys.stderr'):
             with self.assertRaises(SystemExit):
-                cli_main(['probe', '--product-id', 'example'])
+                cli_main(['probe'])
 
     def test_plaintext_keyring_rejected(self):
         module = ModuleType('keyring')
@@ -128,13 +128,14 @@ class SpikeTests(TestCase):
         session.post = post
         client = ModuleType('fints.client')
         client.NeedRetryResponse = type('Challenge', (), {})
-        client.FinTS3PinTanClient = lambda *a, **kw: NS(connection=NS(session=session))
+        client.FinTS3PinTanClient = lambda *a, **kw: NS(connection=NS(session=session),
+                                                         _process_response=lambda *a: None)
         models = ModuleType('fints.models')
         models.SEPAAccount = NS
         package = ModuleType('fints')
         package.client = client
         with patch.dict(sys.modules, {'fints': package, 'fints.client': client, 'fints.models': models}):
-            INGAdapter('example.user', 'fake-pin', 'fake-product')
+            INGAdapter('example.user', 'fake-pin', 'FAKEPRODUCT0001')
         self.assertFalse(session.trust_env)
         with self.assertRaises(RuntimeError):
             session.post('https://evil.example/', verify=False)

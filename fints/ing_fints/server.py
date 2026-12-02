@@ -50,10 +50,9 @@ def create_server(service):
 
 def main():
     parser = argparse.ArgumentParser(description='Read-only local ING FinTS MCP')
-    parser.add_argument('--product-id', required=True, help='Your registered FinTS product ID')
     parser.add_argument('--enable-transactions', action='store_true')
     args = parser.parse_args()
-    service = FinTSService(lambda: INGAdapter(*load_credentials(), args.product_id),
+    service = FinTSService(lambda: INGAdapter(*load_credentials()),
                            enable_transactions=args.enable_transactions)
     create_server(service).run(transport='stdio')
 
